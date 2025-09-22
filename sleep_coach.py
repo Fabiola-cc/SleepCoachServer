@@ -497,7 +497,6 @@ async def handle_list_tools() -> list[types.Tool]:
 @app.call_tool()
 async def handle_call_tool(name: str, arguments: dict) -> list[types.TextContent]:
     """Maneja las llamadas a herramientas"""
-    print(f"Recibido tool call: {name}, args={arguments}")
 
     if name == "ping":
         return [types.TextContent(type="text", text=f"pong! recibí: {arguments['msg']}")]
@@ -719,8 +718,6 @@ async def handle_call_tool(name: str, arguments: dict) -> list[types.TextContent
         return [types.TextContent(type="text", text=f"Herramienta desconocida: {name}")]
 
 async def main():
-    print("Sleep Coach MCP Server corriendo y esperando mensajes...")
-
     """Función principal del servidor"""
     async with stdio_server() as (read_stream, write_stream):
         await app.run(
