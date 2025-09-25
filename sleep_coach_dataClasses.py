@@ -20,18 +20,18 @@ class SleepGoal(Enum):
 @dataclass
 class UserProfile:
     name: str
-    age: int
-    chronotype: Chronotype
-    current_bedtime: str  # "22:30"
-    current_wake_time: str  # "07:00"
-    sleep_duration_hours: float
-    goals: List[SleepGoal]
-    work_schedule: str  # "9-17" o "shift" o "flexible"
-    exercise_time: Optional[str] = None
-    caffeine_cutoff: Optional[str] = None
-    screen_time_before_bed: int = 60  # minutos
-    stress_level: int = 5  # 1-10
-    sleep_quality_rating: int = 6  # 1-10
+    age: int | None = None
+    chronotype: Chronotype | None = None
+    current_bedtime: str | None = None
+    current_wake_time: str | None = None
+    sleep_duration_hours: float | None = None
+    goals: List[SleepGoal] = None
+    work_schedule: str | None = None
+    exercise_time: str | None = None
+    caffeine_cutoff: str | None = None
+    screen_time_before_bed: int | None = None
+    stress_level: int | None = None
+    sleep_quality_rating: int | None = None
 
 @dataclass
 class SleepRecommendation:

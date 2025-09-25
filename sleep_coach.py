@@ -40,7 +40,7 @@ async def handle_list_tools() -> list[types.Tool]:
                     "current_bedtime": {"type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$"},
                     "current_wake_time": {"type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$"},
                     "sleep_duration_hours": {"type": "number", "minimum": 4, "maximum": 12},
-                    "goals": {"type": "array", "enum": ["better_quality", "more_energy", "weight_loss", "stress_reduction", "athletic_performance", "cognitive_performance"]},
+                    "goals": {"type": "array", "items": {"type": "string","enum": ["better_quality","more_energy","weight_loss","stress_reduction","athletic_performance","cognitive_performance"]},"minItems": 1, "uniqueItems": True},
                     "work_schedule": {"type": "string"},
                     "exercise_time": {"type": "string", "description": "Horario de ejercicio opcional"},
                     "screen_time_before_bed": {"type": "integer", "minimum": 0},
@@ -48,6 +48,35 @@ async def handle_list_tools() -> list[types.Tool]:
                     "sleep_quality_rating": {"type": "integer", "minimum": 1, "maximum": 10}
                 },
                 "required": ["user_id", "name", "age", "chronotype", "current_bedtime", "current_wake_time", "sleep_duration_hours", "goals", "work_schedule"]
+            }
+        ),
+        types.Tool(
+            name="update_user_profile",
+            description="Actualiza uno o más campos del perfil de usuario",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "user_id": {"type": "string"},
+                    "fields": {
+                        "type": "object",
+                        "description": "Campos a actualizar en el perfil",
+                        "properties": {
+                            "age": {"type": "integer", "description": "Edad del usuario"},
+                            "chronotype": {"type": "string", "enum": ["morning_lark", "night_owl", "intermediate"]},
+                            "current_bedtime": {"type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$"},
+                            "current_wake_time": {"type": "string", "pattern": "^[0-2][0-9]:[0-5][0-9]$"},
+                            "sleep_duration_hours": {"type": "number", "minimum": 4, "maximum": 12},
+                            "goals": {"type": "array", "items": {"type": "string","enum": ["better_quality","more_energy","weight_loss","stress_reduction","athletic_performance","cognitive_performance"]},"minItems": 1, "uniqueItems": True},
+                            "work_schedule": {"type": "string"},
+                            "exercise_time": {"type": "string", "description": "Horario de ejercicio opcional"},
+                            "screen_time_before_bed": {"type": "integer", "minimum": 0},
+                            "stress_level": {"type": "integer", "minimum": 1, "maximum": 10},
+                            "sleep_quality_rating": {"type": "integer", "minimum": 1, "maximum": 10}
+                        }
+                    },
+                    "additionalProperties": False 
+                },
+                "required": ["user_id", "fields"]
             }
         ),
         types.Tool(
@@ -137,6 +166,27 @@ async def handle_call_tool(name: str, arguments: dict) -> list[types.TextContent
                 type="text",
                 text=f"Error creando perfil: {str(e)}"
             )]
+        
+    elif name == "update_user_profile":
+        try:
+            user_id = arguments["user_id"]
+            if user_id not in engine.user_profiles:
+                return [types.TextContent(type="text", text="Usuario no encontrado")]
+
+            profile = engine.user_profiles[user_id]
+            for field, value in arguments["fields"].items():
+                if field == "chronotype":
+                    value = Chronotype(value)
+                elif field == "goals":
+                    value = [SleepGoal(g) for g in value]
+                setattr(profile, field, value)
+
+            return [types.TextContent(
+                type="text",
+                text=f"Perfil actualizado para {profile.name} ({user_id}): {', '.join(arguments['fields'].keys())}"
+            )]
+        except Exception as e:
+            return [types.TextContent(type="text", text=f"Error actualizando perfil: {str(e)}")]
     
     elif name == "analyze_sleep_pattern":
         try:

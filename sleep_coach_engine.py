@@ -50,65 +50,98 @@ class SleepCoachEngine:
             ]
         }
     
-    def analyze_sleep_pattern(self, user_id: str) -> Dict[str, Any]:
-        """Analiza el patrón de sueño del usuario"""
+    def analyze_sleep_pattern(self, user_id: str) -> Dict[str, str]:
+        """Analiza el patrón de sueño del usuario con la información disponible"""
         if user_id not in self.user_profiles:
-            return {"error": "Usuario no encontrado"}
-        
+            raise ValueError(f"No profile found for user_id: {user_id}")
+
         profile = self.user_profiles[user_id]
         analysis = {}
-        
-        # Análisis de duración
-        optimal_min, optimal_max = self._get_optimal_duration(profile.age)
-        if profile.sleep_duration_hours < optimal_min:
-            analysis["duration"] = "insufficient"
-            analysis["duration_gap"] = optimal_min - profile.sleep_duration_hours
-        elif profile.sleep_duration_hours > optimal_max:
-            analysis["duration"] = "excessive"
-            analysis["duration_gap"] = profile.sleep_duration_hours - optimal_max
+
+        # Duración del sueño
+        if profile.sleep_duration_hours is not None and profile.age is not None:
+            optimal_min, optimal_max = self._get_optimal_duration(profile.age)
+            if profile.sleep_duration_hours < optimal_min:
+                analysis["duration"] = "short"
+            elif profile.sleep_duration_hours > optimal_max:
+                analysis["duration"] = "long"
+            else:
+                analysis["duration"] = "optimal"
         else:
-            analysis["duration"] = "optimal"
-            analysis["duration_gap"] = 0
-        
-        # Análisis de cronotipos
-        chronotype_data = self.sleep_data["chronotype_patterns"][profile.chronotype]
-        analysis["chronotype_alignment"] = self._check_chronotype_alignment(profile, chronotype_data)
-        
-        # Análisis de calidad
-        analysis["quality_issues"] = []
-        if profile.screen_time_before_bed > 60:
-            analysis["quality_issues"].append("Exceso de tiempo de pantalla antes de dormir")
-        if profile.stress_level > 7:
-            analysis["quality_issues"].append("Nivel de estrés alto")
-        if profile.sleep_quality_rating < 6:
-            analysis["quality_issues"].append("Calidad de sueño autoreportada baja")
-        
+            analysis["duration"] = "unknown"
+
+        # Cronotipo
+        if profile.chronotype and profile.current_wake_time:
+            analysis["chronotype_alignment"] = self._analyze_chronotype_alignment(
+                profile.chronotype, profile.current_wake_time
+            )
+
+        # Higiene del sueño
+        if profile.screen_time_before_bed is not None:
+            if profile.screen_time_before_bed > 60:
+                analysis["screen_time"] = "excessive"
+            else:
+                analysis["screen_time"] = "healthy"
+
+        if profile.caffeine_cutoff:
+            analysis["caffeine_cutoff"] = profile.caffeine_cutoff
+
+        if profile.exercise_time:
+            analysis["exercise_time"] = profile.exercise_time
+
+        if profile.stress_level is not None:
+            analysis["stress"] = (
+                "high" if profile.stress_level > 7 else "moderate" if profile.stress_level > 4 else "low"
+            )
+
         return analysis
-    
+
     def generate_personalized_recommendations(self, user_id: str) -> List[SleepRecommendation]:
-        """Genera recomendaciones personalizadas"""
+        """Genera recomendaciones personalizadas basadas en el análisis del sueño"""
         if user_id not in self.user_profiles:
-            return []
-        
+            raise ValueError(f"No profile found for user_id: {user_id}")
+
         profile = self.user_profiles[user_id]
         analysis = self.analyze_sleep_pattern(user_id)
-        recommendations = []
-        
-        # Recomendaciones de horario
-        recommendations.extend(self._get_schedule_recommendations(profile, analysis))
-        
-        # Recomendaciones de higiene del sueño
-        recommendations.extend(self._get_hygiene_recommendations(profile))
-        
-        # Recomendaciones específicas por objetivos
-        recommendations.extend(self._get_goal_specific_recommendations(profile))
-        
-        # Recomendaciones por problemas detectados
-        recommendations.extend(self._get_problem_specific_recommendations(profile, analysis))
-        
-        # Ordenar por prioridad
-        recommendations.sort(key=lambda x: x.priority)
-        
+        recommendations: List[SleepRecommendation] = []
+
+        # Recomendaciones según duración
+        if analysis.get("duration") == "short":
+            recommendations.append(
+                SleepRecommendation(
+                    type="duration",
+                    message="Intenta extender tu tiempo de sueño. La mayoría de adultos necesita entre 7–9 horas.",
+                    priority="high"
+                )
+            )
+        elif analysis.get("duration") == "long":
+            recommendations.append(
+                SleepRecommendation(
+                    type="duration",
+                    message="Tu duración de sueño es mayor a lo recomendado. Revisa si te sientes descansado o si puede haber causas médicas.",
+                    priority="medium"
+                )
+            )
+
+        # Recomendaciones según cronotipo
+        if profile.chronotype and analysis.get("chronotype_alignment"):
+            recommendations.extend(
+                self._get_schedule_recommendations(profile, analysis["chronotype_alignment"])
+            )
+
+        # Higiene del sueño
+        recommendations.extend(self._get_hygiene_recommendations(profile, analysis))
+
+        # Estrés
+        if analysis.get("stress") == "high":
+            recommendations.append(
+                SleepRecommendation(
+                    type="stress",
+                    message="Tu nivel de estrés parece alto. Considera técnicas de relajación como meditación o respiración profunda.",
+                    priority="high"
+                )
+            )
+
         return recommendations
     
     def create_weekly_schedule(self, user_id: str) -> Dict[str, Any]:
